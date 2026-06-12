@@ -1,6 +1,6 @@
 import { Button, Input, Message, Select, Space, Typography } from '@arco-design/web-react';
 import { IconBook, IconSave } from '@arco-design/web-react/icon';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { RichEditor } from '../components/common';
 import { ClauseDrawer } from '../components/editor/ClauseDrawer';
@@ -22,7 +22,8 @@ export function TemplateEditor() {
   const [draft, setDraft] = useState<Template | undefined>();
   const [clauseDrawerVisible, setClauseDrawerVisible] = useState(false);
   const contentHistory = useHistory('');
-  const { templates, loadTemplates, createTemplate, updateTemplate } = useTemplateStore();
+  const initializedIdRef = useRef<string>();
+  const { templates, loadTemplates, createTemplate, updateTemplate, undoTemplateChange, redoTemplateChange, history: storeHistory } = useTemplateStore();
   const { clauses, loadClauses, incrementUsage } = useClauseStore();
 
   useEffect(() => {
@@ -39,8 +40,13 @@ export function TemplateEditor() {
       return;
     }
 
+    if (initializedIdRef.current === id) {
+      return;
+    }
+
     const found = templates.find((template) => template.id === id);
     if (found) {
+      initializedIdRef.current = id;
       setDraft(found);
       contentHistory.reset(found.contentHtml);
     }
@@ -49,6 +55,36 @@ export function TemplateEditor() {
   useEffect(() => {
     setDraft((current) => (current && current.contentHtml !== contentHistory.value ? { ...current, contentHtml: contentHistory.value } : current));
   }, [contentHistory.value]);
+
+  const combinedUndo = useCallback(() => {
+    if (contentHistory.canUndo) {
+      contentHistory.undo();
+      return;
+    }
+
+    const previous = storeHistory.past[storeHistory.past.length - 1];
+    if (previous) {
+      void undoTemplateChange().then(() => {
+        setDraft(previous);
+        contentHistory.reset(previous.contentHtml);
+      });
+    }
+  }, [contentHistory, storeHistory.past, undoTemplateChange]);
+
+  const combinedRedo = useCallback(() => {
+    if (contentHistory.canRedo) {
+      contentHistory.redo();
+      return;
+    }
+
+    const next = storeHistory.future[0];
+    if (next) {
+      void redoTemplateChange().then(() => {
+        setDraft(next);
+        contentHistory.reset(next.contentHtml);
+      });
+    }
+  }, [contentHistory, storeHistory.future, redoTemplateChange]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -59,19 +95,22 @@ export function TemplateEditor() {
 
       if (event.key.toLowerCase() === 'z' && event.shiftKey) {
         event.preventDefault();
-        contentHistory.redo();
+        combinedRedo();
       } else if (event.key.toLowerCase() === 'z') {
         event.preventDefault();
-        contentHistory.undo();
+        combinedUndo();
       } else if (event.key.toLowerCase() === 'y') {
         event.preventDefault();
-        contentHistory.redo();
+        combinedRedo();
       }
     };
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [contentHistory]);
+  }, [combinedUndo, combinedRedo]);
+
+  const canUndo = contentHistory.canUndo || storeHistory.past.length > 0;
+  const canRedo = contentHistory.canRedo || storeHistory.future.length > 0;
 
   const tagText = useMemo(() => draft?.tags.join('，') ?? '', [draft?.tags]);
 
@@ -138,10 +177,10 @@ export function TemplateEditor() {
           onChange={updateContent}
           placeholder="编辑合同模板正文..."
           minHeight={560}
-          onUndo={contentHistory.undo}
-          onRedo={contentHistory.redo}
-          canUndo={contentHistory.canUndo}
-          canRedo={contentHistory.canRedo}
+          onUndo={combinedUndo}
+          onRedo={combinedRedo}
+          canUndo={canUndo}
+          canRedo={canRedo}
         />
         <VariablePanel
           variables={draft.variables}
