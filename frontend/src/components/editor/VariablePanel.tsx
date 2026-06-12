@@ -65,7 +65,7 @@ export function VariablePanel({ variables, onChange, onInsertPlaceholder }: Vari
               <Input
                 value={variable.defaultValue}
                 placeholder="默认值"
-                onChange={(defaultValue) => updateVariable(variable.id, { label: defaultValue })}
+                onChange={(defaultValue) => updateVariable(variable.id, { defaultValue })}
               />
               <div className="variable-actions">
                 <Switch

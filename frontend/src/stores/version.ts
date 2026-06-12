@@ -43,7 +43,7 @@ export const useVersionStore = create<VersionState>((set, get) => ({
       contractInstanceId: instance.id,
       versionNo: nextNo,
       contentSnapshot: instance.finalHtml,
-      variableSnapshot: {},
+      variableSnapshot: instance.variableValues,
       createdAt: nowIso(),
       remark: remark || `版本 ${nextNo}`
     };

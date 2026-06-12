@@ -75,7 +75,7 @@ export const useTemplateStore = create<TemplateState>((set, get) => ({
   },
 
   async updateTemplate(template, trackHistory = true) {
-    const current = template;
+    const current = get().templates.find((t) => t.id === template.id);
     const next = { ...template, updatedAt: nowIso() };
 
     await templateDb.save(next);
@@ -84,9 +84,9 @@ export const useTemplateStore = create<TemplateState>((set, get) => ({
       history:
         trackHistory && current
           ? {
-              past: [...state.history.past, current].slice(-50),
-              future: []
-            }
+            past: [...state.history.past, current].slice(-50),
+            future: []
+          }
           : state.history
     }));
   },

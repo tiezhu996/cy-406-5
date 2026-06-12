@@ -12,7 +12,7 @@ export function replaceVariables(template: Template | undefined, values: Variabl
   }
 
   return template.variables.reduce((html, variable) => {
-    const actualValue = (values[variable.name] ?? variable.defaultValue) || `{{${variable.name}}}`;
+    const actualValue = (values[variable.name] || variable.defaultValue) || `{{${variable.name}}}`;
     const pattern = new RegExp(`{{\\s*${escapeRegExp(variable.name)}\\s*}}`, 'g');
     return html.replace(pattern, actualValue);
   }, template.contentHtml);
